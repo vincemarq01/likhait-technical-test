@@ -10,3 +10,6 @@ export { Modal } from "./Modal";
 export { ColumnBase } from "./ColumnBase";
 export { ItemTable } from "./ItemTable";
 export { Pagination } from "./Pagination";
+export { HStack, VStack } from "./Stack";
+export { MarginBase } from "./MarginBase";
+export { MessageBlock } from "./MessageBlock";

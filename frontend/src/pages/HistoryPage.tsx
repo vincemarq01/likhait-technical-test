@@ -1,17 +1,27 @@
 import React, { useState, useEffect } from "react";
-import { getExpenses, createExpense } from "../services/api";
-import { Expense, ExpenseFormData } from "../types";
+import {
+  getExpenses,
+  createExpense,
+  fetchCategories,
+  createCategory,
+} from "../services/api";
+import { Category, Expense, ExpenseFormData } from "../types";
 import YearNavigation from "../components/YearNavigation";
 import { MonthNavigation } from "../components/MonthNavigation";
 import CategoryBreakdown from "../components/CategoryBreakdown";
 import { CalendarExpenseTable } from "../components/CalendarExpenseTable";
 import { ExpenseForm } from "../components/ExpenseForm";
-import { Modal, Button } from "../vibes";
+import { Modal, Button, MarginBase, MessageBlock } from "../vibes";
 import { COLORS } from "../constants/colors";
 
 const HistoryPage: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<Category[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(true);
+  const [categoryLoadError, setCategoryLoadError] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Get year and month from URL params, default to current date if not provided
@@ -49,6 +59,10 @@ const HistoryPage: React.FC = () => {
     fetchExpenses();
   }, [selectedYear, selectedMonth]);
 
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
   const fetchExpenses = async () => {
     try {
       setLoading(true);
@@ -58,6 +72,22 @@ const HistoryPage: React.FC = () => {
       console.error("Error fetching expenses:", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadCategories = async () => {
+    try {
+      setIsLoadingCategories(true);
+      setCategoryLoadError("");
+      const data = await fetchCategories();
+      setAvailableCategories(data);
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+      setCategoryLoadError(
+        "Unable to load categories. Please refresh the page and try again.",
+      );
+    } finally {
+      setIsLoadingCategories(false);
     }
   };
 
@@ -82,6 +112,18 @@ const HistoryPage: React.FC = () => {
     }
   };
 
+  const handleAddCategory = async (name: string) => {
+    const category = await createCategory(name);
+    setAvailableCategories((currentCategories) =>
+      currentCategories.some((current) => current.id === category.id)
+        ? currentCategories
+        : [...currentCategories, category].sort((a, b) =>
+            a.name.localeCompare(b.name),
+          ),
+    );
+    return category;
+  };
+
   // Calculate category breakdown
   const categoryData = expenses.reduce(
     (acc, expense) => {
@@ -96,11 +138,11 @@ const HistoryPage: React.FC = () => {
     {} as Record<string, { category: string; amount: number; count: number }>,
   );
 
-  const categories = Object.values(categoryData).sort(
+  const categoryBreakdown = Object.values(categoryData).sort(
     (a, b) => b.amount - a.amount,
   );
-  const total = categories.reduce((sum, cat) => sum + cat.amount, 0);
-  const totalCount = categories.reduce((sum, cat) => sum + cat.count, 0);
+  const total = categoryBreakdown.reduce((sum, cat) => sum + cat.amount, 0);
+  const totalCount = categoryBreakdown.reduce((sum, cat) => sum + cat.count, 0);
 
   const pageStyle: React.CSSProperties = {
     padding: "48px 64px",
@@ -111,6 +153,7 @@ const HistoryPage: React.FC = () => {
   const headerStyle: React.CSSProperties = {
     display: "flex",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: "24px",
     justifyContent: "space-between",
   };
@@ -118,6 +161,7 @@ const HistoryPage: React.FC = () => {
   const leftHeaderStyle: React.CSSProperties = {
     display: "flex",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: "24px",
   };
 
@@ -159,22 +203,32 @@ const HistoryPage: React.FC = () => {
         onMonthChange={handleMonthChange}
       />
 
+      {categoryLoadError && (
+        <MessageBlock error mb={2}>
+          {categoryLoadError}
+        </MessageBlock>
+      )}
+
       <div>
         {loading ? (
           <div style={loadingStyle}>Loading...</div>
         ) : (
           <>
             <CategoryBreakdown
-              categories={categories}
+              categories={categoryBreakdown}
               total={total}
               totalCount={totalCount}
             />
-            <div style={{ marginTop: "32px" }}>
+            <MarginBase mt={4}>
               <CalendarExpenseTable
                 expenses={expenses}
+                categories={availableCategories}
+                isLoadingCategories={isLoadingCategories}
+                categoryLoadError={categoryLoadError}
+                onCategoryCreated={handleAddCategory}
                 onExpenseUpdated={fetchExpenses}
               />
-            </div>
+            </MarginBase>
           </>
         )}
       </div>
@@ -187,6 +241,10 @@ const HistoryPage: React.FC = () => {
         <ExpenseForm
           onSubmit={handleAddExpense}
           onCancel={() => setIsModalOpen(false)}
+          categories={availableCategories}
+          isLoadingCategories={isLoadingCategories}
+          categoryLoadError={categoryLoadError}
+          onCreateCategory={handleAddCategory}
         />
       </Modal>
     </div>

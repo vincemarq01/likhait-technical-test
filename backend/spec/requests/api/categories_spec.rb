@@ -1,6 +1,11 @@
 require 'rails_helper'
 
 RSpec.describe "Api::Categories", type: :request do
+  before do
+    Expense.destroy_all
+    Category.destroy_all
+  end
+
   describe "GET /api/categories" do
     let!(:food) { Category.create!(name: "Food") }
     let!(:transport) { Category.create!(name: "Transport") }
@@ -20,6 +25,25 @@ RSpec.describe "Api::Categories", type: :request do
 
       json = JSON.parse(response.body)
       expect(json.map { |c| c["name"] }).to eq([ "Food", "Supplies", "Transport" ])
+    end
+  end
+
+  describe "POST /api/categories" do
+    it "creates a category" do
+      post "/api/categories", params: { category: { name: "Utilities" } }, as: :json
+
+      expect(response).to have_http_status(:created)
+      json = JSON.parse(response.body)
+      expect(json["name"]).to eq("Utilities")
+      expect(Category.exists?(name: "Utilities")).to be(true)
+    end
+
+    it "returns validation errors for invalid category" do
+      post "/api/categories", params: { category: { name: "" } }, as: :json
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      json = JSON.parse(response.body)
+      expect(json["errors"]).to include("Name can't be blank")
     end
   end
 end
