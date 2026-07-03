@@ -4,8 +4,11 @@
 
 import React from "react";
 import { COLORS } from "../constants/colors";
+import { LayoutProps, getLayoutStyles } from "./layoutProps";
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    LayoutProps {
   variant?: "primary" | "secondary" | "danger" | "success";
   size?: "small" | "medium" | "large";
   fullWidth?: boolean;
@@ -17,6 +20,10 @@ export function Button({
   fullWidth = false,
   children,
   disabled,
+  mt,
+  mb,
+  ml,
+  mr,
   ...props
 }: ButtonProps) {
   const getVariantStyles = () => {
@@ -72,6 +79,7 @@ export function Button({
     alignItems: "center",
     justifyContent: "center",
     gap: "0.5rem",
+    ...getLayoutStyles({ mt, mb, ml, mr }),
   };
 
   return (

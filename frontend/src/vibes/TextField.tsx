@@ -4,8 +4,11 @@
 
 import React from "react";
 import { COLORS } from "../constants/colors";
+import { LayoutProps, getLayoutStyles } from "./layoutProps";
 
-interface TextFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
+interface TextFieldProps
+  extends React.InputHTMLAttributes<HTMLInputElement>,
+    LayoutProps {
   label?: string;
   error?: string;
   fullWidth?: boolean;
@@ -15,6 +18,10 @@ export function TextField({
   label,
   error,
   fullWidth = false,
+  mt,
+  mb,
+  ml,
+  mr,
   ...props
 }: TextFieldProps) {
   const containerStyle: React.CSSProperties = {
@@ -22,6 +29,7 @@ export function TextField({
     flexDirection: "column",
     gap: "0.5rem",
     width: fullWidth ? "100%" : "auto",
+    ...getLayoutStyles({ mt, mb, ml, mr }),
   };
 
   const labelStyle: React.CSSProperties = {

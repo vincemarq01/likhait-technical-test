@@ -3,15 +3,26 @@
  */
 
 import React from "react";
-import { ExpenseFormData } from "../types";
-import { EXPENSE_CATEGORIES } from "../constants/categories";
-import { TextField, SelectBox, Button } from "../vibes";
+import { Category, ExpenseFormData } from "../types";
+import {
+  TextField,
+  SelectBox,
+  Button,
+  HStack,
+  VStack,
+  MarginBase,
+  MessageBlock,
+} from "../vibes";
 import { useExpenseForm } from "../hooks/useExpenseForm";
 
 interface ExpenseFormProps {
   initialData?: Partial<ExpenseFormData>;
   onSubmit: (data: ExpenseFormData) => Promise<void>;
   onCancel?: () => void;
+  categories: Category[];
+  isLoadingCategories?: boolean;
+  categoryLoadError?: string;
+  onCreateCategory: (name: string) => Promise<Category>;
   submitLabel?: string;
 }
 
@@ -19,6 +30,10 @@ export function ExpenseForm({
   initialData,
   onSubmit,
   onCancel,
+  categories,
+  isLoadingCategories = false,
+  categoryLoadError,
+  onCreateCategory,
   submitLabel = "Add Expense",
 }: ExpenseFormProps) {
   const { formData, errors, isSubmitting, handleChange, handleSubmit } =
@@ -26,26 +41,48 @@ export function ExpenseForm({
       initialData,
       onSubmit,
     });
+  const [isAddingCategory, setIsAddingCategory] = React.useState(false);
+  const [newCategoryName, setNewCategoryName] = React.useState("");
+  const [categoryError, setCategoryError] = React.useState("");
+  const [isCreatingCategory, setIsCreatingCategory] = React.useState(false);
 
-  const formStyle: React.CSSProperties = {
-    display: "flex",
-    flexDirection: "column",
-    gap: "1rem",
-  };
-
-  const buttonGroupStyle: React.CSSProperties = {
-    display: "flex",
-    gap: "0.5rem",
-    marginTop: "0.5rem",
-  };
-
-  const categoryOptions = EXPENSE_CATEGORIES.map((category) => ({
-    value: category,
-    label: category,
+  const categoryOptions = categories.map((category) => ({
+    value: category.name,
+    label: category.name,
   }));
 
+  const categoryLabelStyle: React.CSSProperties = {
+    fontSize: "0.875rem",
+    fontWeight: 600,
+  };
+
+  const handleCreateCategory = async () => {
+    const trimmedName = newCategoryName.trim();
+    if (!trimmedName) {
+      setCategoryError("Category name is required");
+      return;
+    }
+
+    setIsCreatingCategory(true);
+    setCategoryError("");
+
+    try {
+      const category = await onCreateCategory(trimmedName);
+      handleChange("category", category.name);
+      setNewCategoryName("");
+      setIsAddingCategory(false);
+    } catch (error) {
+      setCategoryError(
+        error instanceof Error ? error.message : "Failed to create category",
+      );
+    } finally {
+      setIsCreatingCategory(false);
+    }
+  };
+
   return (
-    <form onSubmit={handleSubmit} style={formStyle}>
+    <form onSubmit={handleSubmit}>
+      <VStack gap={2}>
       <TextField
         label="Amount"
         type="number"
@@ -69,15 +106,73 @@ export function ExpenseForm({
         required
       />
 
-      <SelectBox
-        label="Category"
-        options={categoryOptions}
-        value={formData.category}
-        onChange={(e) => handleChange("category", e.target.value)}
-        error={errors.category}
-        fullWidth
-        required
-      />
+      <div>
+        <HStack alignItems="center" justifyContent="space-between" gap={1.5}>
+          <span style={categoryLabelStyle}>Category</span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="small"
+            onClick={() => {
+              setIsAddingCategory((current) => !current);
+              setCategoryError("");
+            }}
+          >
+            {isAddingCategory ? "Cancel" : "+ Add Category"}
+          </Button>
+        </HStack>
+
+        {categoryLoadError && (
+          <MessageBlock error mt={1}>
+            {categoryLoadError}
+          </MessageBlock>
+        )}
+
+        <SelectBox
+          label="Category"
+          visuallyHiddenLabel
+          mt={1}
+          options={categoryOptions}
+          value={formData.category}
+          onChange={(e) => handleChange("category", e.target.value)}
+          error={errors.category}
+          disabled={
+            isLoadingCategories ||
+            Boolean(categoryLoadError) ||
+            categoryOptions.length === 0
+          }
+          fullWidth
+          required
+        />
+
+        {isAddingCategory && (
+          <MarginBase mt={1.5}>
+            <HStack gap={1} alignItems="flex-start">
+              <TextField
+                type="text"
+                placeholder="New category name"
+                value={newCategoryName}
+                onChange={(e) => {
+                  setNewCategoryName(e.target.value);
+                  if (categoryError) {
+                    setCategoryError("");
+                  }
+                }}
+                error={categoryError}
+                fullWidth
+              />
+              <Button
+                type="button"
+                size="medium"
+                disabled={isCreatingCategory}
+                onClick={handleCreateCategory}
+              >
+                {isCreatingCategory ? "Saving..." : "Save"}
+              </Button>
+            </HStack>
+          </MarginBase>
+        )}
+      </div>
 
       <TextField
         label="Date"
@@ -89,13 +184,8 @@ export function ExpenseForm({
         required
       />
 
-      <div style={buttonGroupStyle}>
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={isSubmitting}
-          fullWidth
-        >
+      <HStack gap={1} mt={1}>
+        <Button type="submit" disabled={isSubmitting} fullWidth>
           {isSubmitting ? "Submitting..." : submitLabel}
         </Button>
         {onCancel && (
@@ -108,7 +198,8 @@ export function ExpenseForm({
             Cancel
           </Button>
         )}
-      </div>
+      </HStack>
+      </VStack>
     </form>
   );
 }
